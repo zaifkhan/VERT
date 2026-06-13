@@ -5,7 +5,7 @@ import { Settings } from "$lib/sections/settings/index.svelte";
 import { VertdInstance } from "$lib/sections/settings/vertdSettings.svelte";
 import { VertFile } from "$lib/types";
 import { Converter, FormatInfo } from "./converter.svelte";
-import { PUB_DISABLE_FAILURE_BLOCKS } from "$env/static/public";
+import { PUB_DISABLE_FAILURE_BLOCKS, PUB_VERT_VERTD_TOKEN } from "$env/static/public";
 
 interface UploadResponse {
 	id: string;
@@ -50,6 +50,13 @@ export const vertdFetch: {
 			...(options.headers || {}),
 		};
 		options.body = JSON.stringify(body);
+	}
+
+	if (PUB_VERT_VERTD_TOKEN) {
+		options.headers = {
+			...options.headers,
+			Authorization: `Bearer ${PUB_VERT_VERTD_TOKEN}`,
+		};
 	}
 
 	const res = await fetch(domain + url, options);
@@ -166,6 +173,9 @@ const uploadFile = async (file: VertFile): Promise<UploadResponse> => {
 	formData.append("file", file.file, file.name);
 	const xhr = new XMLHttpRequest();
 	xhr.open("POST", `${apiUrl}/api/upload`, true);
+	if (PUB_VERT_VERTD_TOKEN) {
+		xhr.setRequestHeader("Authorization", `Bearer ${PUB_VERT_VERTD_TOKEN}`);
+	}
 
 	return new Promise((resolve, reject) => {
 		xhr.upload.addEventListener("progress", (e) => {
@@ -206,6 +216,9 @@ const downloadFile = async (url: string, file: VertFile): Promise<Blob> => {
 	const xhr = new XMLHttpRequest();
 	xhr.open("GET", url, true);
 	xhr.responseType = "blob";
+	if (PUB_VERT_VERTD_TOKEN) {
+		xhr.setRequestHeader("Authorization", `Bearer ${PUB_VERT_VERTD_TOKEN}`);
+	}
 
 	return new Promise((resolve, reject) => {
 		xhr.addEventListener("progress", (e) => {
@@ -357,9 +370,12 @@ export class VertdConverter extends Converter {
 
 		return new Promise((resolve, reject) => {
 			const protocol = apiUrl.startsWith("https") ? "wss:" : "ws:";
-			const ws = new WebSocket(
-				`${protocol}//${apiUrl.replace("http://", "").replace("https://", "")}/api/ws`,
-			);
+			const wsUrl = `${protocol}//${apiUrl.replace("http://", "").replace("https://", "")}/api/ws`;
+			// WebSocket doesn't support custom headers; pass the token as a query param instead.
+			const finalWsUrl = PUB_VERT_VERTD_TOKEN
+				? `${wsUrl}?authToken=${PUB_VERT_VERTD_TOKEN}`
+				: wsUrl;
+			const ws = new WebSocket(finalWsUrl);
 
 			this.activeConversions.set(input.id, {
 				ws,

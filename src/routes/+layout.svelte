@@ -2,7 +2,7 @@
 	import { onMount } from "svelte";
 	import { goto, beforeNavigate, afterNavigate } from "$app/navigation";
 
-	import { PUB_PLAUSIBLE_URL, PUB_HOSTNAME } from "$env/static/public";
+	import { PUB_PLAUSIBLE_URL, PUB_HOSTNAME, PUB_VERT_VERTD_TOKEN } from "$env/static/public";
 	import { DISABLE_ALL_EXTERNAL_REQUESTS, VERT_NAME } from "$lib/util/consts.js";
 	import * as Layout from "$lib/components/layout";
 	import * as Navbar from "$lib/components/layout/Navbar";
@@ -93,10 +93,17 @@
 		if (!DISABLE_ALL_EXTERNAL_REQUESTS) {
 			VertdInstance.instance
 				.url()
-				.then((u) => fetch(`${u}/api/version`))
+				.then((u) => {
+					const headers: Record<string, string> = {};
+					if (PUB_VERT_VERTD_TOKEN) {
+						headers["Authorization"] = `Bearer ${PUB_VERT_VERTD_TOKEN}`;
+					}
+					return fetch(`${u}/api/version`, { headers });
+				})
 				.then((res) => {
 					if (res.ok) $vertdLoaded = true;
-				});
+				})
+				.catch(() => {});
 		}
 
 		// detect if insecure context
